@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+dist/
+build/
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+
+# Datasets (downloaded automatically by torchvision)
+data/
+
+# Generated weights, patterns, and experiment outputs
+outputs/
+*.npy
+
+# Jupyter
+.ipynb_checkpoints/
