@@ -20,7 +20,8 @@ os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 config.ensure_dirs()
 config.set_seed(config.SEED)
 
-# Config
+# Порог фиксируем посередине. SIGMA задаёт стандартное отклонение
+# гауссова шума, который прибавляется к видимой подсказке.
 N_H_MAX = 8  # in the paper: 18
 ITERATION = 5
 THETA = 0.5
@@ -41,13 +42,14 @@ for k in range(len(SIGMA)):
             experiment = functions.CapacityExperimentNoise(
                 N_h, theta=THETA, device=device, seed=seed + N_h
             )
+            # Шумим один раз, на старте. К концу прогона должны вернуться все исходные биты.
             Perfect_Recall[N_h, i, k] = experiment.recall_all_coding_level(
                 runtime=100, sigma=SIGMA[k]
             )
 
 config.save_array(Perfect_Recall, ARRAY_NAME)
 
-# Plot (log2 capacity)
+# Каждая кривая отвечает одному уровню шума, у обеих один теоретический предел.
 nn = np.arange(1, N_H_MAX)
 colors = ["#004488", "#F8AF03"]
 labels = [r"Sim: $\sigma_v = 1$", r"Sim: $\sigma_v = 3$"]

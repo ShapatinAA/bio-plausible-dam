@@ -12,12 +12,15 @@ from lib.dynamics import (
 
 def log2_capacity_stats(mean_vals, std_vals):
     """log2(mean) with delta-method std for error bars."""
+    # Разброс переносим на логарифмическую шкалу по наклону log2 в точке среднего.
     mean_vals_log = np.log2(mean_vals)
     std_vals_log = std_vals / (mean_vals * np.log(2))
     return mean_vals_log, std_vals_log
 
 
 def _all_binary_patterns(N_h, device):
+    # Даже у нулевого кода есть место в подсчёте. Всего строк 2**N_h,
+    # так что каждый дополнительный нейрон удваивает размер перебора.
     return torch.tensor(
         list(itertools.product([0, 1], repeat=N_h)),
         dtype=torch.float32,
@@ -122,20 +125,27 @@ class CapacityExperiment:
             self.Ratio = ratio if ratio is not None else 100
             self.N_v = int(self.Ratio * self.N_h) if use_int_n_v else self.Ratio * self.N_h
 
+        # В опытах на ёмкость веса случайны и общие для всех проверяемых кодов.
+        # При N_v >> N_h столбцы Xi обычно почти ортогональны.
         Xi = np.random.normal(0, self.sigma_W, size=(self.N_v, self.N_h))
         model_kwargs = dict(model_kwargs or {})
         self.model = model_cls(N_h, Xi, theta, device=device, **model_kwargs)
 
     def recall_all_coding_level(self, runtime=1000, sigma=0.0):
         patterns = _all_binary_patterns(self.N_h, self.device)
+        # Знаем ответ заранее. По единичным битам выбираем столбцы xi,
+        # складываем их по формуле (16) и даём сети только видимый образ.
         V0 = (1 / np.sqrt(self.N_h)) * patterns @ self.model.xi.t()
         if sigma > 0:
             V0 = V0 + torch.normal(0, sigma, size=V0.shape, device=self.device)
 
         f_h, _ = self.model.recall(V0, runtime=runtime)
         if self.binarize_soft:
+            # На всех шагах ответ был плавным. В биты переводим только итог.
             f_h = (f_h > 0.5).to(dtype=torch.float32)
 
+        # Один неверный бит бракует всю строку. Ёмкость здесь измеряем
+        # числом кодов, которые сеть в точности воспроизвела к концу расчёта.
         errors = torch.abs(f_h - patterns).sum(dim=1)
         return torch.sum(errors == 0).item()
 

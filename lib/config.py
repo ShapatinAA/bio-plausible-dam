@@ -13,7 +13,8 @@ DATA_DIR = REPO_ROOT / "data"
 OUTPUT_DIR = REPO_ROOT / "outputs"
 FIGURE_DIR = OUTPUT_DIR / "figures"
 
-# Toggle saving / display (same across all scripts)
+# Массивы, файлы с графиками и показ на экране включаются отдельно.
+# Скрипты с MNIST и CIFAR-10 читают записанные массивы в ходе того же запуска.
 SAVE_ARRAYS = True
 SAVE_FIGURES = True
 SHOW_FIGURES = True
@@ -34,6 +35,8 @@ def ensure_dirs():
 
 
 def set_seed(seed=SEED):
+    # Начальные веса в опытах на ёмкость задаёт NumPy, а шум к подсказкам добавляет PyTorch.
+    # Для повторного запуска задаём начальное состояние обоих генераторов.
     np.random.seed(seed)
     torch.manual_seed(seed)
     if torch.cuda.is_available():
@@ -59,6 +62,7 @@ def load_array(name: str):
     allow_pickle = "Patterns" in name or "patterns" in name or "labels" in name
     if path.exists():
         return np.load(path, allow_pickle=allow_pickle)
+    # Раньше массивы складывали прямо в корень проекта. Проверяем и там.
     legacy = REPO_ROOT / name
     if legacy.exists():
         return np.load(legacy, allow_pickle=allow_pickle)

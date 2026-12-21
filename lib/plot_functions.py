@@ -9,35 +9,35 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.offsetbox import OffsetImage, AnnotationBbox
 
-# Helpers
+# В центре кольца — картинка, по окружности — скрытые нейроны.
 def plot_ring_with_image(dataset, ax, activations, image, title,
                          threshold=0.5, radius=1.8, s=20, zoom=3.5):
     """Plot activations on a ring with a CIFAR (RGB) or MNIST (grayscale) image in the center."""
 
-    # Normalize intensities to [0, 1] for display
+    # Растягиваем яркость только для показа. У однотонной картинки диапазон нулевой.
     if np.max(image) > np.min(image):  # Avoid division by zero
         image = (image - np.min(image)) / (np.max(image) - np.min(image))
 
-    # Arrange ring points
+    # Ноль и 2π на кольце совпадают. Если включить правый край, две точки слипнутся.
     n = len(activations)
     angles = np.linspace(0, 2 * np.pi, n, endpoint=False)
     x = radius * np.cos(angles)
     y = radius * np.sin(angles)
 
-    # Colors for activations
+    # Чёрная точка означает, что соответствующая активация выше порога отрисовки.
     colors = ["#000000" if val > threshold else "#F1EBEB" for val in activations]
     ax.scatter(x, y, c=colors, s=s, edgecolors='black', linewidths=.5)
 
-    # Prepare image based on dataset type
+    # Восстанавливаем расположение пикселей в том же порядке, что и в lib/data.py.
     if dataset.lower() == "mnist":
-        # MNIST images are (784,) or (1, 28, 28)
+        # У цифры единственный канал. Для imshow достаточно двух измерений.
         if image.ndim == 1 and image.shape[0] == 784:
             image = image.reshape(28, 28)
         elif image.ndim == 3 and image.shape[0] == 1:
             image = image.squeeze(0)
         cmap = "gray"
     elif dataset.lower() == "cifar10":
-        # CIFAR-10 images are (3072,) or (3, 32, 32)
+        # У PyTorch канал идёт первым, а imshow ждёт тройку RGB у каждого пикселя.
         if image.ndim == 1 and image.shape[0] == 3072:
             image = image.reshape(3, 32, 32)
         if image.shape[0] == 3:
@@ -46,7 +46,7 @@ def plot_ring_with_image(dataset, ax, activations, image, title,
     else:
         raise ValueError("dataset must be 'mnist' or 'cifar10'")
 
-    # Display image in the center
+    # Картинку привязываем к центру кольца в координатах графика.
     imagebox = OffsetImage(image, zoom=zoom, cmap=cmap)
     ab = AnnotationBbox(imagebox, (0, 0), frameon=False)
     ax.add_artist(ab)
@@ -62,7 +62,8 @@ def plot_weight_images(xi, dataset):
     f1, f2 = 8, 8  # figure size
     batch_size = a1 * a2
 
-    # Convert torch tensor to numpy if necessary
+    # Столбец xi показываем как отдельную картинку. У каждого столбца свой
+    # масштаб яркости, поэтому сравнивать здесь удобно форму деталей.
     if hasattr(xi, "detach"):
         xi = xi.detach().cpu().numpy()
 
@@ -120,9 +121,10 @@ def plot_weight_images(xi, dataset):
 
 
 
-# Capacity figure plots
+# Графики ёмкости памяти
 
 def log2_capacity_stats(mean_vals, std_vals):
+    # Чтобы оценить разброс на шкале log2, умножаем его на производную логарифма.
     mean_vals_log = np.log2(mean_vals)
     std_vals_log = std_vals / (mean_vals * np.log(2))
     return mean_vals_log, std_vals_log
@@ -134,9 +136,11 @@ def plot_capacity_vs_nh(nn, perfect_recall, labels, colors, theory_label=None):
 
     plt.figure()
     theory_label = theory_label or r"Theory: $\log_2(2^{N_h}) = N_h$"
+    # Если сеть вернула все 2**N_h кодов, то log2 ёмкости равен N_h. Отсюда диагональ.
     plt.plot(nn, nn, "-", color="#BB5566", label=theory_label, linewidth=5)
 
     for k in range(perfect_recall.shape[-1]):
+        # Нулевой индекс оставлен пустым. По оси 1 собраны повторы одного опыта.
         mean_vals = np.mean(perfect_recall[1:, :, k], axis=1)
         std_vals = np.std(perfect_recall[1:, :, k], axis=1)
         mean_log, std_log = log2_capacity_stats(mean_vals, std_vals)
@@ -161,6 +165,7 @@ def plot_capacity_vs_param(x_vals, perfect_recall, xlabel, optimal_nh,
     std_vals = np.std(perfect_recall, axis=0)
     mean_log, std_log = log2_capacity_stats(mean_vals, std_vals)
 
+    # Расстояния между точками одинаковы. Истинные значения параметра идут в подписи делений.
     nn = np.arange(0, len(x_vals))
     plt.figure()
     plt.plot(nn, np.ones_like(nn) * optimal_nh, "-", color="#BB5566",

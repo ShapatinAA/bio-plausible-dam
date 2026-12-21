@@ -11,7 +11,8 @@ import torch.optim as optim
 import torch.nn.functional as F
 
 
-# CNN classifier (auto-adjusts flatten size)
+# На картинке один и тот же штрих может оказаться где угодно.
+# Свёртка ищет его одним и тем же фильтром во всех участках изображения.
 class CNNClassifier(nn.Module):
     def __init__(self, input_channels=3, num_classes=10, input_size=32):
         super(CNNClassifier, self).__init__()
@@ -49,7 +50,8 @@ class CNNClassifier(nn.Module):
             nn.Dropout(0.25),
         )
 
-        # Auto-calc flatten size from a dummy forward pass
+        # После трёх делений пополам от 28 пикселей остаётся 3, а от 32 — 4.
+        # Пробный проход даёт точный размер входа первого линейного слоя.
         with torch.no_grad():
             dummy = torch.zeros(1, input_channels, input_size, input_size)
             x = self.conv1(dummy)
@@ -72,7 +74,8 @@ class CNNClassifier(nn.Module):
         return x
 
 
-# MLP classifier (for non-image data / hidden patterns)
+# Два соседних бита кода могут отвечать за совсем разные части картинки.
+# Подаём весь вектор сразу на полносвязный слой.
 class MLPClassifier(nn.Module):
     def __init__(self, input_dim, num_classes):
         super(MLPClassifier, self).__init__()
@@ -90,7 +93,8 @@ class MLPClassifier(nn.Module):
         return self.layers(x)
 
 
-# Training (auto-handles CNN vs MLP from feature size)
+# Сравниваем, насколько легко узнать класс по исходной картинке,
+# по восстановленной картинке и по одному только скрытому коду.
 def train_nonlinear_classifier(X_train, Y_train, X_test, Y_test, representation,
                                epochs=10, lr=0.001):
     """
@@ -103,7 +107,7 @@ def train_nonlinear_classifier(X_train, Y_train, X_test, Y_test, representation,
 
     input_dim = X_train.shape[1]
 
-    # Detect image or vector input
+    # Ветку выбирает длина строки. Аргумент representation попадает только в отчёт.
     if input_dim == 3072:
         input_channels, img_size, use_cnn = 3, 32, True
     elif input_dim == 784:
@@ -111,7 +115,7 @@ def train_nonlinear_classifier(X_train, Y_train, X_test, Y_test, representation,
     else:
         use_cnn = False  # arbitrary feature vectors (e.g. hidden codes)
 
-    # Convert to tensors
+    # Для CrossEntropyLoss метка — целый номер класса.
     X_train = torch.tensor(X_train, dtype=torch.float32)
     Y_train = torch.tensor(Y_train, dtype=torch.long)
     X_test = torch.tensor(X_test, dtype=torch.float32)
@@ -126,7 +130,7 @@ def train_nonlinear_classifier(X_train, Y_train, X_test, Y_test, representation,
     train_loader = torch.utils.data.DataLoader(train_dataset, batch_size=128, shuffle=True)
     test_loader = torch.utils.data.DataLoader(test_dataset, batch_size=128, shuffle=False)
 
-    # Initialize model
+    # Каждый вызов обучает новый классификатор на уже подготовленных данных.
     num_classes = len(torch.unique(Y_train))
     if use_cnn:
         model = CNNClassifier(input_channels, num_classes, img_size).to(device)
@@ -138,7 +142,7 @@ def train_nonlinear_classifier(X_train, Y_train, X_test, Y_test, representation,
 
     training_loss, test_loss = [], []
 
-    # Training loop (+ per-epoch test evaluation)
+    # Веса меняем только на обучающей выборке. Тестовую проверяем после каждой эпохи.
     for epoch in range(epochs):
         model.train()
         running_loss = 0.0
@@ -154,7 +158,7 @@ def train_nonlinear_classifier(X_train, Y_train, X_test, Y_test, representation,
         epoch_train_loss = running_loss / len(train_loader.dataset)
         training_loss.append(epoch_train_loss)
 
-        # Evaluate on test set
+        # Выключаем dropout. BatchNorm у свёрточной сети берёт статистику с обучения.
         model.eval()
         running_loss, correct, total = 0.0, 0, 0
         with torch.no_grad():
@@ -169,14 +173,14 @@ def train_nonlinear_classifier(X_train, Y_train, X_test, Y_test, representation,
         epoch_test_loss = running_loss / len(test_loader.dataset)
         test_loss.append(epoch_test_loss)
         acc = correct / total
-        # Print every 200 epochs (and thus also epoch 0)
+        # Счётчик идёт с нуля, поэтому первая строка отчёта появится сразу после первой эпохи.
         if epoch % 200 == 0:
             print(
                 f"Epoch [{epoch+1}/{epochs}] | Train Loss: {epoch_train_loss:.4f} | "
                 f"Test Loss: {epoch_test_loss:.4f} | Test Acc {representation}: {acc:.4f}"
             )
 
-    # Final accuracies
+    # Даже обучающие примеры прогоняем в режиме оценки, чтобы сравнить точность на равных.
     def compute_acc(loader):
         model.eval()
         correct, total = 0, 0
@@ -197,7 +201,7 @@ def train_nonlinear_classifier(X_train, Y_train, X_test, Y_test, representation,
     print(f"Final Test Accuracy {representation}: {test_acc * 100:.2f}%")
     print("==============================\n")
 
-    # Gather predictions for visualization
+    # У тестовой выборки shuffle выключен. Предсказания лягут в порядке исходных картинок.
     preds = []
     with torch.no_grad():
         for inputs, _ in test_loader:

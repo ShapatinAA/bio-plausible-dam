@@ -22,7 +22,7 @@ plt.close("all")
 config.ensure_dirs()
 config.set_seed(config.SEED)
 
-# Config
+# Чем больше SHARPNESS, тем круче переход от 0 к 1 в окрестности порога.
 N_H_MAX = 10  # paper: 18
 ITERATION = 5
 THETA = 0.5
@@ -34,7 +34,8 @@ FIGURE_NAME_PANEL_B = "figure_10b_sigmoid_curves"
 device = str(config.get_device())
 print(f"Running on: {device}")
 
-# Panel b: sigmoid curves
+# На пересечениях с диагональю f(x) = x. Это неподвижные точки
+# одиночного нейрона в пределе, когда влиянием соседей можно пренебречь.
 x = torch.linspace(-0.1, 1.1, 500)
 plt.figure()
 for s in SHARPNESS:
@@ -49,7 +50,8 @@ plt.yticks(fontsize=18)
 plt.xticks(fontsize=18)
 config.finish_figure(FIGURE_NAME_PANEL_B)
 
-# Capacity experiment
+# В этом опыте сигмоида работает и при восстановлении. В биты
+# переводим только конечный ответ, когда пора считать совпадения.
 Perfect_Recall = np.zeros((N_H_MAX, ITERATION, len(SHARPNESS)))
 
 for k in range(len(SHARPNESS)):
@@ -64,7 +66,7 @@ for k in range(len(SHARPNESS)):
 
 config.save_array(Perfect_Recall, ARRAY_NAME)
 
-# Plot (log2 capacity)
+# Сначала усредняем число совпадений по повторам, потом берём логарифм.
 nn = np.arange(1, N_H_MAX)
 plt.figure()
 plt.plot(nn, nn, "-", color="#BB5566", label=r"Theory", linewidth=5)

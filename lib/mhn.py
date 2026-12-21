@@ -2,6 +2,8 @@
 
 import numpy as np
 
+# Каждая строка задаёт пару преобразований из таблицы 4.
+# f определяет, что скрытый слой посылает видимому, g — что получает обратно.
 TABLE4_MODELS = {
     "A_i": {"label": "A (i)", "f": "power", "power": 5, "g": "sign"},
     "A_ii": {"label": "A (ii)", "f": "power", "power": 10, "g": "sign"},
@@ -40,6 +42,8 @@ class MHN:
         if kind == "power":
             return np.power(h, self.cfg["power"]).astype(np.float32)
         if kind == "softmax":
+            # Общий сдвиг сокращается при делении. Самая большая экспонента
+            # теперь равна единице, даже если исходные h были огромными.
             z = h - np.max(h)
             e = np.exp(z)
             return (e / np.sum(e)).astype(np.float32)
@@ -53,6 +57,8 @@ class MHN:
             return v.astype(np.float32)
         if kind == "l2":
             norm = np.sqrt(np.sum(v ** 2))
+            # У почти нулевого вектора направление ненадёжно. Деление на крошечную
+            # норму растянуло бы численный шум до единичной длины.
             if norm < 1e-12:
                 return np.zeros_like(v, dtype=np.float32)
             return (v / norm).astype(np.float32)
@@ -64,6 +70,8 @@ class MHN:
         steps = int(runtime / dt)
 
         for _ in range(steps):
+            # В таблице 4 каждый столбец xi — целый образ. На пути к h измеряем
+            # сходство с каждым из них, на обратном пути складываем их с весами f(h).
             dh_dt = (-h + (self.xi.T @ self.g(V))) / self.tau_h
             dv_dt = (-V + (self.xi @ self.f(h))) / self.tau_v
             h = h + dt * dh_dt

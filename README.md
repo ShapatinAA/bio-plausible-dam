@@ -1,53 +1,68 @@
-# A Biologically Plausible Dense Associative Memory with Exponential Capacity
+# Биологически правдоподобная модель плотной ассоциативной памяти с экспоненциальной ёмкостью
 
 *Mohadeseh Shafiei Kafraj, Dmitry Krotov, Peter E. Latham* — ICLR 2026
-[[arXiv PDF]](https://arxiv.org/pdf/2601.00984)
+[Статья на arXiv (PDF)](https://arxiv.org/pdf/2601.00984)
 
-## Summary
+## Как устроена память
 
 <p align="center">
-  <img src="assets/summary.png" alt="Model overview: threshold nonlinearity yields exponential capacity in the number of hidden units" width="720"/>
+  <img src="assets/summary.png" alt="Схема модели с пороговой активацией. Ёмкость памяти растёт экспоненциально с числом скрытых нейронов." width="720"/>
 </p>
 
-We introduce a Dense Associative Memory (DenseAM) network that stores memories as stable
-fixed points of its dynamics. Prior biologically plausible DenseAM models (Krotov & Hopfield,
-2021) used effectively winner-take-all dynamics in the hidden layer, so each hidden neuron
-encoded a single memory and capacity was at most equal to the number of hidden units. By
-replacing this with a **threshold nonlinearity**, with an optimal threshold that can be derived
-theoretically, our hidden neurons form **distributed representations**: they encode components
-shared across many memories, and patterns are recalled as combinations of hidden units. This
-yields capacity **exponential in the number of hidden units** (given enough visible units),
-stores correlated memories compositionally, and produces a low-dimensional hidden code that
-stays class-discriminative for efficient decoding — all using standard synaptic interactions.
+Мы предлагаем сеть с плотной ассоциативной памятью (DenseAM). Каждому запомненному
+образу соответствует устойчивая неподвижная точка. Если слегка сдвинуть сеть из
+такого состояния, она сама к нему вернётся.
 
-## Setup
+В более ранних биологически правдоподобных моделях DenseAM (Krotov & Hopfield, 2021)
+скрытый слой фактически работал по принципу «победитель получает всё». Каждый
+скрытый нейрон кодировал один образ целиком. Сколько таких нейронов, столько
+образов и можно было запомнить в лучшем случае.
+
+В нашей модели действует **пороговое правило**. Включаются все скрытые нейроны,
+у которых сигнал выше порога. Оптимальное значение порога можно вычислить
+теоретически.
+
+Так получается **распределённое представление**. Каждый нейрон кодирует деталь,
+общую для разных образов. Скажем, одна и та же петелька может пригодиться
+и шестёрке, и девятке. При воспроизведении сеть складывает целый образ из
+деталей, за которые отвечают активные нейроны.
+
+Если видимых нейронов достаточно много, **ёмкость памяти растёт экспоненциально
+с числом скрытых нейронов**. Сеть может хранить похожие, коррелированные образы,
+по-разному сочетая одни и те же детали. По короткому скрытому коду по-прежнему
+можно определить, к какому классу относится образ. Для этого хватает обычных
+синаптических связей.
+
+## Установка зависимостей
 
 ```bash
 pip install -r requirements.txt
 ```
 
-## Repository layout
+## Что где лежит
 
 ```
-scripts/   # runnable scripts, one per figure / table
-lib/       # shared code: models, dynamics, capacity, training, data, plotting
-assets/    # images for the README
-outputs/   # saved arrays and figures (gitignored)
-data/      # downloaded datasets (gitignored)
+scripts/   # скрипты для воспроизведения рисунков и таблиц из статьи
+lib/       # модели, динамика сети, расчёт ёмкости, обучение, работа с данными и графиками
+assets/    # иллюстрации для README
+outputs/   # сохранённые массивы и графики (Git их игнорирует)
+data/      # загруженные наборы данных (Git их игнорирует)
 ```
 
-## Running an experiment
+## Как запустить эксперимент
 
-From the repository root:
+Чтобы посмотреть, как порог влияет на ёмкость памяти (рис. 1а), выполните
+команду из корня репозитория.
 
 ```bash
 python scripts/figure_01a_capacity_thresholds.py
 ```
 
-Some scripts use **reduced** settings for fast local runs. Increase these to reproduce full
-results; a GPU is recommended.
+В некоторых скриптах по умолчанию **масштаб эксперимента уменьшен**, чтобы
+можно было быстро запустить их у себя. Для полного прогона выставьте значения
+параметров из статьи. Тут уже желательно иметь под рукой видеокарту.
 
-## Citation
+## Как сослаться на статью
 
 ```bibtex
 @inproceedings{shafieikafraj2026biologically,

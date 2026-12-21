@@ -23,7 +23,8 @@ plt.close("all")
 config.ensure_dirs()
 config.set_seed(config.SEED)
 
-# Config
+# На всех NUMBER_OF_MEMORIES картинках учим сеть, а затем проверяем,
+# как она помнит первые NUMBER_OF_SEEN_RECALL из них.
 DATASET = "mnist"
 NUM_HIDDEN_UNITS = 50
 IMAGE_SIZE = 28
@@ -43,7 +44,7 @@ if __name__ == "__main__":
     print(f"Running on device: {device}")
 
     
-    # Train / load weights (xi, theta)
+    # Сеть учится собирать цифру из 50 деталей. Какая это цифра, ей пока не сообщаем.
     
     memories, labels = functions.create_memories(DATASET, NUMBER_OF_MEMORIES)
     memories = memories.reshape(len(memories), -1)  # (N, d*d)
@@ -53,15 +54,16 @@ if __name__ == "__main__":
         verbose=True, seed=TRAIN_SEED,
     )
 
-    # Save learned weights
+    # Матрица и порог учились вместе. Для воспроизведения нужны оба из одного запуска.
     config.save_array(xi.detach().cpu().numpy(), f"{NUM_HIDDEN_UNITS}h_xi_{DATASET}.npy")
     config.save_array(theta.detach().cpu().numpy(), f"{NUM_HIDDEN_UNITS}h_theta_{DATASET}.npy")
 
-    # Load weights
+    # С диска читаем массивы NumPy и возвращаем их на устройство, где пойдёт расчёт.
     xi = torch.tensor(config.load_array(f"{NUM_HIDDEN_UNITS}h_xi_{DATASET}.npy"), dtype=torch.float32, device=device)
     theta = torch.tensor(config.load_array(f"{NUM_HIDDEN_UNITS}h_theta_{DATASET}.npy"), dtype=torch.float32, device=device)
 
-    # Figure 2: cue–recall on seen memories
+    # Рис. 2. На вход подаём знакомую картинку. Сохраняем и набор сработавших
+    # нейронов f_h, и картинку V, которая из этого набора получилась.
     dense_am = functions.DENSE_AM(NUM_HIDDEN_UNITS, NUM_VISIBLE_UNITS, xi, theta)
 
     Stable_Hidden_Patterns = []
@@ -74,10 +76,10 @@ if __name__ == "__main__":
         V_0 = memories[i, :].copy()  # cue
         # V_0 += 0.05 * np.random.normal(0, 1, np.shape(V_0))  # optional noise
         f_h, V = dense_am.recall(V_0.copy(), RUNTIME)
-        # uncomment for plotting "NUMBER_OF_SEEN_RECALL" cue and recall pair
+        # Для показа пар «подсказка — результат» раскомментируйте блок ниже.
         # fig, axes = plt.subplots(1, 2, figsize=(5, 5))
 
-        # # Cue image
+        # # Исходная картинка
         # plot_functions.plot_ring_with_image(DATASET,
         #     axes[0],
         #     activations=np.zeros_like(f_h)[0:50],
@@ -88,7 +90,7 @@ if __name__ == "__main__":
         #     zoom=PLOT_ZOOM,
         # )
 
-        # # Recalled image
+        # # Восстановленная картинка
         # plot_functions.plot_ring_with_image(DATASET,
         #     axes[1],
         #     activations=f_h[0:50],
@@ -111,10 +113,12 @@ if __name__ == "__main__":
     config.save_array([tensor.detach().cpu().numpy() for tensor in Stable_Visible_Patterns], f"{NUM_HIDDEN_UNITS}h_Stable_Visible_Patterns_{DATASET}.npy")
     print(f"Time per iteration of cue-recall: {time_end - time_start:.4f} seconds")
 
-    # Analyze recall results
+    # Смотрим, сколько разных скрытых кодов получилось на знакомых картинках.
     Stable_Hidden_Patterns = config.load_array(f"{NUM_HIDDEN_UNITS}h_Stable_Hidden_Patterns_{DATASET}.npy")
     Stable_Visible_Patterns = config.load_array(f"{NUM_HIDDEN_UNITS}h_Stable_Visible_Patterns_{DATASET}.npy")
 
+    # Если три картинки дали один и тот же код, в num_duplicates он попадёт
+    # ровно один раз. Считаем коды с повторами.
     unique_rows, counts = np.unique(Stable_Hidden_Patterns, axis=0, return_counts=True)
     num_duplicates = np.sum(counts > 1)
     print(f"Number of unique Recalled Stable Hidden Patterns: {len(unique_rows)}")
@@ -123,16 +127,17 @@ if __name__ == "__main__":
     Stable_Hidden_Patterns = np.array(Stable_Hidden_Patterns)
     Stable_Visible_Patterns = np.array(Stable_Visible_Patterns)
 
-    # Reload weights for Figure 3 plots / unseen recall
+    # Для новых картинок используем те же веса и тот же порог. Повторного обучения памяти нет.
     xi = config.load_array(f"{NUM_HIDDEN_UNITS}h_xi_{DATASET}.npy")
     theta = config.load_array(f"{NUM_HIDDEN_UNITS}h_theta_{DATASET}.npy")
     dense_am = functions.DENSE_AM(NUM_HIDDEN_UNITS, NUM_VISIBLE_UNITS, xi, theta)
 
-    # Figure 3a: weight visualization
+    # Рис. 3а. Каждый столбец xi можно свернуть в картинку 28 × 28 и разглядеть отдельный штрих.
     plot_functions.plot_weight_images(xi, dataset=DATASET)
     config.finish_figure()
 
-    # Figure 3b: hidden-unit correlation matrix
+    # Рис. 3б. Каждый столбец xi содержит веса одного нейрона.
+    # corrcoef сравнивает строки, поэтому передаём ему xi.T.
     dot_matrix = np.corrcoef(xi.T)
     plt.figure(figsize=(4, 3))
     sns.heatmap(
@@ -153,7 +158,8 @@ if __name__ == "__main__":
     plt.tight_layout()
     config.finish_figure()
 
-    # Unseen recall (prepare representations for classification / Figure 7)
+    # Именно здесь задаётся окончательный размер тестовой выборки. Значение 10
+    # ниже заменяет 100 из начала файла и действует также при классификации.
     NUMBER_OF_UNSEEN_RECALL = 10  # in the paper:10000
 
     memories_unseen, labels_unseen = functions.create_memories(
@@ -184,7 +190,7 @@ if __name__ == "__main__":
 
         time_end = time.time()
 
-        # uncomment for plotting "NUMBER_OF_UNSEEN_RECALL" cue and recall pair
+        # Блок ниже рисует подсказку и ответ сети для картинок из тестовой выборки.
         # fig, axes = plt.subplots(1, 2, figsize=(5, 5))
         # plot_functions.plot_ring_with_image(DATASET,
         #     axes[0],
@@ -216,7 +222,7 @@ if __name__ == "__main__":
 
     print(f"Time per iteration of cue-recall: {time_end - time_start:.4f} seconds")
 
-    # Classification (Figure 7): actual images
+    # Рис. 7. Сначала обучаем классификатор на исходных картинках для сравнения.
     rep = "actual"
     memories_train, labels_train = functions.create_memories(DATASET, NUMBER_OF_SEEN_RECALL, train=True)
     memories_test, labels_test = functions.create_memories(DATASET, NUMBER_OF_UNSEEN_RECALL, train=False)
@@ -225,7 +231,7 @@ if __name__ == "__main__":
     )# The complete result is base on 2000 epochs
     
 
-    # Classification (Figure 7): recalled visible patterns
+    # Теперь классификатор видит только то, что удалось восстановить в видимом слое.
     rep = "visible"
     memories_test = config.load_array(f"{NUM_HIDDEN_UNITS}h_unseen_Stable_Visible_Patterns_{DATASET}.npy")
     labels_test = config.load_array(f"unseen_labels_{DATASET}.npy")
@@ -240,7 +246,7 @@ if __name__ == "__main__":
         memories_train, labels_train, memories_test, labels_test, rep, epochs=200
     ) # The complete result is base on 2000 epochs
 
-    # Classification (Figure 7): recalled hidden patterns
+    # Сможет ли классификатор узнать цифру по 50 битам, если самих пикселей ему не давать?
     rep = "hidden"
     memories_test = config.load_array(f"{NUM_HIDDEN_UNITS}h_unseen_Stable_Hidden_Patterns_{DATASET}.npy")
     labels_test = config.load_array(f"unseen_labels_{DATASET}.npy")
