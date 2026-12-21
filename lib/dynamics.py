@@ -20,6 +20,8 @@ def _to_torch(x, device):
 
 
 def recall_factors(N_h, N_v):
+    # Коэффициенты из уравнений (1а) и (1б). При проходе туда и обратно
+    # множители с корнем сокращаются. Для симметричных весов получаем xi.T @ xi / N_v.
     factor_h = np.sqrt(N_h) / N_v
     factor_v = 1.0 / np.sqrt(N_h)
     return factor_h, factor_v
@@ -33,6 +35,7 @@ def integration_steps(runtime, dt, max_steps=None):
 
 
 def hard_threshold(h, theta):
+    # Ровно на пороге нейрон ещё молчит. Выше порога могут быть хоть все сразу.
     return (h > theta).to(dtype=torch.float32)
 
 
@@ -40,6 +43,7 @@ def recall_single(V0, N_h, N_v, tau_h, tau_v, device, runtime, dt, max_steps,
                   xi_v_to_h, xi_h_to_v, f_h_fn):
     """Single-pattern recall (symmetric / asymmetric trained models)."""
     v = _to_torch(V0, device)
+    # Подсказку даём только видимому слою. Скрытый код сеть собирает с нуля.
     h = torch.zeros(N_h, device=device)
     v = v.clone()
 
@@ -47,13 +51,18 @@ def recall_single(V0, N_h, N_v, tau_h, tau_v, device, runtime, dt, max_steps,
     factor_h, factor_v = recall_factors(N_h, N_v)
 
     for _ in range(steps):
+        # При tau_h << tau_v скрытый слой успевает откликнуться на подсказку,
+        # пока сама она ещё почти цела. Дальше активные нейроны поддерживают образ.
         dh_dt = (-h + factor_h * (xi_v_to_h @ v)) / tau_h
         dv_dt = (-v + factor_v * (xi_h_to_v @ f_h_fn(h))) / tau_v
 
+        # Шаг Эйлера. Обе производные берём по старым h и v, иначе один
+        # из слоёв заглянет на шаг вперёд и динамика получится другой.
         h_new = h + dt * dh_dt
         v_new = v + dt * dv_dt
         h, v = h_new, v_new
 
+    # На выходе нужны биты и восстановленный образ. Само h в общем случае дробное.
     return f_h_fn(h).detach(), v.detach()
 
 
@@ -66,6 +75,8 @@ def prepare_batch_v0(V0, device):
 
 def batch_recall_integrate(v, h, xi, f_h_fn, factor_h, factor_v, tau_h, tau_v, steps, dt):
     for _ in range(steps):
+        # В пачке каждый пример лежит в отдельной строке. Поэтому вместо
+        # xi.T @ v из recall_single пишем v @ xi сразу для всех примеров.
         dh_dt = (-h + (v @ xi) * factor_h) / tau_h
         dv_dt = (-v + (f_h_fn(h) @ xi.t()) * factor_v) / tau_v
         h = h + dt * dh_dt
@@ -73,6 +84,8 @@ def batch_recall_integrate(v, h, xi, f_h_fn, factor_h, factor_v, tau_h, tau_v, s
     return h, v
 
 
+# Столбец xi играет две роли. По нему узнаём деталь во входном образе
+# и его же прибавляем к реконструкции, если нейрон сработал.
 class DENSE_AM:
     def __init__(self, N_h, N_v, xi, theta, device=device, tau_h=1.0, tau_v=20.0):
         self.device = device
@@ -100,6 +113,8 @@ class DENSE_AM:
         )
 
 
+# Две матрицы учились независимо на строках. В recall_single векторы
+# идут столбцами, поэтому транспонировать приходится обе матрицы.
 class Assym_DENSE_AM:
     def __init__(self, N_h, N_v, xi_vh, xi_hv, theta, device=device, tau_h=1.0, tau_v=20.0):
         self.device = device

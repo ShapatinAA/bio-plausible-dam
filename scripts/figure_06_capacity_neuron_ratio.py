@@ -20,7 +20,8 @@ os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 config.ensure_dirs()
 config.set_seed(config.SEED)
 
-# Config
+# Скрытый слой оставляем прежним. При N_H = 10 всегда проверяем 1024 кода,
+# а отношение N_v / N_h задаёт, сколько видимых нейронов отвести под образ.
 ITERATION = 5
 THETA = 0.5
 RATIO = np.array([1, 5, 10, 20, 40])
@@ -45,7 +46,7 @@ for k in range(len(RATIO)):
 
 config.save_array(Perfect_Recall, ARRAY_NAME)
 
-# Plot (log2 capacity)
+# Если вернулись все коды, на графике получим log2(1024) = 10 при любом отношении.
 plot_functions.plot_capacity_vs_param(
     RATIO, Perfect_Recall, xlabel=r"$N_v / N_h$", optimal_nh=N_H
 )

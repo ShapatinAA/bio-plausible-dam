@@ -20,7 +20,9 @@ plt.close("all")
 config.ensure_dirs()
 config.set_seed(config.SEED)
 
-# Config
+# Пока столбцы xi почти ортогональны и имеют длину около sqrt(N_v),
+# отклик скрытого нейрона для своего кода близок к 0 или 1.
+# Порог 0.5 оставляет одинаковый запас по обе стороны. Проверим заодно оба края.
 N_H_MAX = 8  # in thepaper: 18
 ITERATION = 5
 THETA_OPTIMAL = 0.5
@@ -31,6 +33,8 @@ FIGURE_NAME = "figure_01a_capacity_thresholds"
 device = str(config.get_device())
 print(f"Running on: {device}")
 
+# Первый индекс совпадает с числом нейронов. Строку с номером 0 пропускаем,
+# а правая граница range в перебор не входит.
 Perfect_Recall = np.zeros((N_H_MAX, ITERATION, len(THETA_VALUES)))
 
 for k in range(len(THETA_VALUES)):
@@ -45,7 +49,7 @@ for k in range(len(THETA_VALUES)):
 
 config.save_array(Perfect_Recall, ARRAY_NAME)
 
-# Plot (log2 capacity)
+# На шкале log2 рост на единицу означает удвоение числа восстановленных кодов.
 nn = np.arange(1, N_H_MAX)
 colors = ["#004488", "#F9AE00", "#117733"]
 labels = [

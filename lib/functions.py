@@ -5,6 +5,8 @@ Paper: A Biologically Plausible Dense Associative Memory with Exponential Capaci
 Link: https://arxiv.org/pdf/2601.00984
 """
 
+# Скрипты обращаются к моделям через functions. Подсчёт ёмкости лежит
+# в capacity, шаги восстановления образа — в dynamics, подбор весов — в training.
 from lib.capacity import (
     CapacityExperiment,
     CapacityExperimentNoise,

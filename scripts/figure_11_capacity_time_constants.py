@@ -20,7 +20,8 @@ os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 config.ensure_dirs()
 config.set_seed(config.SEED)
 
-# Config
+# TAU_RATIO = tau_v / tau_h. Чем медленнее меняется видимый слой,
+# тем дольше скрытый слой видит почти исходную подсказку.
 ITERATION = 5
 THETA = 0.5
 TAU_RATIO = np.array([1, 2, 4, 6])
@@ -46,7 +47,7 @@ for k in range(len(TAU_RATIO)):
 config.save_array(Perfect_Recall, ARRAY_NAME)
 Perfect_Recall = config.load_array(ARRAY_NAME)
 
-# Plot (log2 capacity)
+# Число скрытых нейронов фиксировано, поэтому верхняя граница на графике горизонтальна.
 plot_functions.plot_capacity_vs_param(
     TAU_RATIO, Perfect_Recall, xlabel=r"$\tau_v / \tau_h$", optimal_nh=N_H
 )

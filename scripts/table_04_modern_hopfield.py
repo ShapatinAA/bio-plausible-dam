@@ -19,7 +19,7 @@ plt.close("all")
 config.ensure_dirs()
 config.set_seed(config.SEED)
 
-# Config — pick one Table-4 model: "A_i", "A_ii", "B", or "C"
+# Варианты из таблицы 4 — A_i, A_ii, B и C. Пары функций для них заданы в lib/mhn.py.
 MODEL_NAME = "B"
 NUMBER_PLOT = 50
 DATASET = "mnist"
@@ -37,9 +37,11 @@ print(f"  f = {cfg['f']}{power_str},  g = {cfg['g']}")
 
 memories, labels = functions.create_memories(DATASET, NUMBER_OF_MEMORIES)
 
-# Optional preprocessing used in some MHN setups - Model A:
+# Для модели A можно заранее разделить пиксели по средней яркости всей выборки.
 #memories = np.sign(memories - np.mean(memories))
 
+# Кладём по картинке в каждый столбец. Вот почему здесь число образов
+# должно совпадать с числом скрытых нейронов.
 xi = memories.T.astype(np.float32)
 num_visible_units = xi.shape[0]
 

@@ -34,6 +34,8 @@ def _run_training_epochs(V, optimizer, scheduler, num_epochs, batch_size, loss_f
             loss = loss_fn(V_batch)
             loss.backward()
             optimizer.step()
+            # Последняя пачка бывает короче. Взвешиваем среднюю ошибку
+            # по числу примеров, чтобы у каждой картинки был одинаковый вес.
             epoch_loss += loss.item() * V_batch.size(0)
 
         scheduler.step()
@@ -57,6 +59,8 @@ def optimize_weights_sigmoid(dataset, memories, N_h, num_epochs=1000, lr=1e-3,
 
     xi = torch.empty(N_v, N_h, device=device)
     torch.nn.init.xavier_uniform_(xi)
+    # При случайных весах из статьи оптимальный порог равен 0.5. Здесь это только старт.
+    # Дальше Adam подбирает один общий порог вместе с весами.
     threshold = torch.tensor(0.5, device=device)
 
     threshold.requires_grad_()
@@ -71,7 +75,12 @@ def optimize_weights_sigmoid(dataset, memories, N_h, num_epochs=1000, lr=1e-3,
     factor_h, factor_v = recall_factors(N_h, N_v)
 
     def loss_fn(V_batch):
+        # В формуле (17) образ должен после кодирования и сборки совпасть
+        # с самим собой. Достаточно одного прохода туда и обратно.
+        # У ступеньки почти везде нулевой градиент, поэтому на время
+        # обучения сглаживаем её крутой сигмоидой.
         S = torch.sigmoid(10.0 * (factor_h * V_batch @ xi - threshold))
+        # Через xi и xi.t() градиенты приходят в одну и ту же матрицу.
         V_hat = factor_v * S @ xi.t()
         return torch.mean((V_batch - V_hat) ** 2)
 
@@ -91,17 +100,20 @@ def optimize_weights_sigmoid(dataset, memories, N_h, num_epochs=1000, lr=1e-3,
 def asymmetric_optimize_weights_sigmoid(dataset,
     memories, N_h, num_epochs=1000, lr=1e-3,
     verbose=False, seed=None, device=device, batch_size=512):
-    # `dataset` kept for call-site compatibility; unused in training.
+    # dataset оставлен для совместимости со скриптами. Размер входа берём из данных.
     _set_seeds(seed)
 
     V = torch.tensor(memories, dtype=torch.float32, device=device)
     N_v = V.shape[1]
 
+    # Теперь нейрон может искать в картинке одну деталь, а дорисовывать другую.
+    # За первое отвечает столбец W_vh, за второе — соответствующая строка W_hv.
     W_vh = torch.empty(N_v, N_h, device=device)
     W_hv = torch.empty(N_h, N_v, device=device)
     torch.nn.init.xavier_uniform_(W_vh)
     torch.nn.init.xavier_uniform_(W_hv)
 
+    # У каждого скрытого нейрона свой порог, общий для всех примеров в пачке.
     threshold = torch.zeros(N_h, device=device)
 
     W_vh.requires_grad_()
